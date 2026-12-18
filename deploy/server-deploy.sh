@@ -86,6 +86,19 @@ if [ "${USE_EXNESS:-}" = "1" ]; then
   echo "REMINDER: the laptop agent must be off (php bin/runner.php off) or two machines trade one account."
 fi
 
+if [ -n "${TRIAL:-}" ]; then
+  log "Start a forward trial: $TRIAL"
+  # only 'CLASS SYMBOL TF' and a plain JSON object are accepted (this text comes from a workflow input)
+  if ! printf '%s' "$TRIAL" | grep -Eq '^[A-Za-z]+ [A-Za-z]{6} (5m|15m|1h|1d)$'; then echo "ERROR: trial must look like 'TrendLondonBreakout USDJPY 1h'"; exit 1; fi
+  if [ -n "${TRIAL_PARAMS:-}" ] && ! printf '%s' "$TRIAL_PARAMS" | grep -Eq '^\{[A-Za-z0-9_":., -]*\}$'; then echo "ERROR: trial_params must be a plain JSON object"; exit 1; fi
+  read -r T_CLASS T_SYMBOL T_TF <<< "$TRIAL"
+  if [ -n "${TRIAL_PARAMS:-}" ]; then
+    sudo -u "$APP_USER" php "$APP_DIR/bin/trial.php" "$T_CLASS" "$T_SYMBOL" "$T_TF" "--params=$TRIAL_PARAMS" | sed -n '1,3p'
+  else
+    sudo -u "$APP_USER" php "$APP_DIR/bin/trial.php" "$T_CLASS" "$T_SYMBOL" "$T_TF" | sed -n '1,3p'
+  fi
+fi
+
 log "nginx for $DOMAIN"
 for pkg in nginx certbot python3-certbot-nginx; do
   dpkg -s "$pkg" >/dev/null 2>&1 || { apt-get update -q; apt-get install -y -q nginx certbot python3-certbot-nginx >/dev/null; break; }

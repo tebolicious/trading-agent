@@ -21,6 +21,14 @@ on:
         description: "Switch the server's agent to Exness trading (tick only after the laptop is off)"
         type: boolean
         default: false
+      trial:
+        description: "Start a forward trial on the server, as 'CLASS SYMBOL TF' (e.g. TrendLondonBreakout USDJPY 1h). Leave empty to skip."
+        type: string
+        default: ''
+      trial_params:
+        description: "Fixed parameters for the trial as JSON (e.g. {\"htf_ema\":50}). Leave empty to let the optimizer pick."
+        type: string
+        default: ''
 
 concurrency:
   group: deploy-trading-agent
@@ -84,13 +92,15 @@ jobs:
           EXNESS_SECRET_KEY: ${{ secrets.EXNESS_SECRET_KEY }}
           EXNESS_ACCOUNT_ID: ${{ secrets.EXNESS_ACCOUNT_ID }}
           USE_EXNESS: ${{ inputs.use_exness && '1' || '' }}
+          TRIAL: ${{ inputs.trial }}
+          TRIAL_PARAMS: ${{ inputs.trial_params }}
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           password: ${{ secrets.SSH_PASSWORD }}
           port: 22
           command_timeout: 20m
-          envs: DASHBOARD_PASSWORD,EXNESS_API_KEY,EXNESS_SECRET_KEY,EXNESS_ACCOUNT_ID,USE_EXNESS
+          envs: DASHBOARD_PASSWORD,EXNESS_API_KEY,EXNESS_SECRET_KEY,EXNESS_ACCOUNT_ID,USE_EXNESS,TRIAL,TRIAL_PARAMS
           script: |
             set -e
             tar -xzOf /tmp/trading-agent-release.tar.gz ./deploy/server-deploy.sh > /tmp/ta-server-deploy.sh
