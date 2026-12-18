@@ -1,6 +1,10 @@
 <?php
 // Local configuration. Do NOT commit this file (it holds secrets).
 return [
+    // Only ONE machine may run the agent for a broker account. false = this machine's cron exits at once.
+    // Toggle with: php bin/runner.php on|off
+    'agent_enabled' => true,
+
     'db' => [
         'host' => '127.0.0.1',
         'name' => 'trading_agent',

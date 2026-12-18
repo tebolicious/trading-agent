@@ -15,7 +15,7 @@ use TA\Journal;
 use TA\Optimizer;
 use TA\Settings;
 
-session_set_cookie_params(['httponly' => true, 'samesite' => 'Strict', 'secure' => !empty($_SERVER['HTTPS'])]);
+session_set_cookie_params(['httponly' => true, 'samesite' => 'Strict', 'secure' => !empty($_SERVER['HTTPS']) || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https']);
 session_start();
 
 function h(mixed $v): string

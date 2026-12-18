@@ -6,3 +6,4 @@ storage/logs/*
 .claude/scheduled_tasks.lock
 .claude/settings.local.json
 *.bak
+deploy/dump.sql

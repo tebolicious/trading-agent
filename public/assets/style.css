@@ -121,3 +121,12 @@ body.login { display: grid; place-items: center; min-height: 100vh; }
 .login-card label { display: flex; flex-direction: column; gap: 6px; }
 .warn { color: var(--warn); }
 .status.trial { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+
+/* Agent heartbeat banner */
+.hb { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; padding: 6px 20px; font: 500 12px var(--font); border-bottom: 1px solid var(--border, #e5e7eb); }
+.hb b { font-weight: 700; }
+.hb-running { background: #e6f6ee; color: var(--pos); }
+.hb-degraded { background: #fff4e0; color: #9a6200; }
+.hb-stale, .hb-never { background: #fdecea; color: var(--neg); }
+.hb-disabled { background: #eef0f3; color: var(--muted); }
+.hb-err { flex-basis: 100%; font-weight: 400; }

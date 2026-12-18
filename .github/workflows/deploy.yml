@@ -1,0 +1,81 @@
+name: Deploy Trading Agent
+
+# Every push to main is checked, then shipped to the Linux server over SSH.
+# Needs three repository secrets (Settings > Secrets and variables > Actions):
+#   SSH_HOST      server address (trading.goonline.co.za once its DNS points there)
+#   SSH_USER      root (the deploy installs packages and services)
+#   SSH_PASSWORD  that user's SSH password
+# The deploy never touches config/config.php (broker keys), storage/ or the database on the server.
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-trading-agent
+  cancel-in-progress: false   # never interrupt a deploy half way
+
+jobs:
+  test:
+    name: Check the code
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.1'
+          extensions: curl, mbstring, pdo_mysql, sodium
+
+      - name: PHP syntax check
+        run: find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l > /dev/null
+
+      - name: Shell script syntax check
+        run: for f in deploy/*.sh; do bash -n "$f"; done
+
+      - name: Make sure no secrets are tracked
+        run: |
+          if git ls-files | grep -E '^config/config\.php$|(^|/)dump\.sql$'; then
+            echo "A file with secrets or data is tracked in git"; exit 1
+          fi
+
+  deploy:
+    name: Deploy to the server
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Package the release
+        run: |
+          tar --exclude=.git --exclude=.github --exclude=.claude --exclude=.idea \
+              --exclude=config/config.php --exclude='storage/logs/*' --exclude='*.lock' \
+              -czf trading-agent-release.tar.gz .
+          ls -lh trading-agent-release.tar.gz
+
+      - name: Copy the release to the server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          password: ${{ secrets.SSH_PASSWORD }}
+          port: 22
+          source: trading-agent-release.tar.gz
+          target: /tmp
+
+      - name: Install and restart on the server
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          password: ${{ secrets.SSH_PASSWORD }}
+          port: 22
+          command_timeout: 20m
+          script: |
+            set -e
+            tar -xzOf /tmp/trading-agent-release.tar.gz ./deploy/server-deploy.sh > /tmp/ta-server-deploy.sh
+            bash /tmp/ta-server-deploy.sh /tmp/trading-agent-release.tar.gz
+            rm -f /tmp/ta-server-deploy.sh

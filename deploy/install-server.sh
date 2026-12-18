@@ -17,9 +17,16 @@ log() { printf '\n== %s\n' "$*"; }
 export DEBIAN_FRONTEND=noninteractive
 
 log "Packages"
-apt-get update -q
-apt-get install -y -q php-cli php-mysql php-curl php-zip php-mbstring mysql-server cron unzip curl ca-certificates tzdata >/dev/null
-ln -sf /usr/share/zoneinfo/UTC /etc/localtime   # the schedule assumes a UTC clock
+# Only touch apt when something is missing (keeps repeat deploys fast and quiet on a shared server).
+NEED=""
+for pkg in php-cli php-mysql php-curl php-zip php-mbstring mysql-server cron rsync sudo unzip curl ca-certificates tzdata; do
+  dpkg -s "$pkg" >/dev/null 2>&1 || NEED="$NEED $pkg"
+done
+if [ -n "$NEED" ]; then
+  apt-get update -q
+  apt-get install -y -q $NEED >/dev/null
+fi
+# The server clock is left alone (other apps may depend on it): the crontab below pins its own UTC schedule with CRON_TZ.
 
 log "User $APP_USER and files in $APP_DIR"
 id "$APP_USER" >/dev/null 2>&1 || useradd -m -s /bin/bash "$APP_USER"
@@ -71,7 +78,13 @@ if [ ! -f "$CFG" ]; then
     $s = preg_replace("/'"'"'mt5_bridge_token'"'"' => '"'"'[^'"'"']*'"'"'/", "'"'"'mt5_bridge_token'"'"' => " . var_export($tok, true), $s, 1);
     file_put_contents($dst, $s);
   ' "$APP_DIR/config/config.example.php" "$CFG" "$DB_PASS" "$(php -r "echo password_hash('$WEB_PASS', PASSWORD_DEFAULT);")" "$TOKEN"
-  echo "Dashboard password: $WEB_PASS   (write it down; change it as the README explains)"
+  if [ -n "${QUIET_SECRETS:-}" ]; then
+    # CI run: never print secrets into a build log
+    umask 077; printf '%s\n' "$WEB_PASS" > "${PASSWORD_FILE:-/root/trading-agent-dashboard-password.txt}"
+    echo "Dashboard password saved to ${PASSWORD_FILE:-/root/trading-agent-dashboard-password.txt} (on the server, root only)"
+  else
+    echo "Dashboard password: $WEB_PASS   (write it down; change it as the README explains)"
+  fi
 else
   echo "kept existing config.php"
 fi
@@ -103,7 +116,8 @@ fi
 
 log "Cron schedule for $APP_USER (UTC)"
 {
-  crontab -u "$APP_USER" -l 2>/dev/null | grep -v "$APP_DIR/bin/" || true
+  crontab -u "$APP_USER" -l 2>/dev/null | grep -v -e "$APP_DIR/bin/" -e '^CRON_TZ=' || true
+  echo "CRON_TZ=UTC"
   echo "* * * * * /usr/bin/php $APP_DIR/bin/agent.php >> $APP_DIR/storage/logs/agent.log 2>&1"
   echo "30 22 * * 0-4 /usr/bin/php $APP_DIR/bin/optimize.php >> $APP_DIR/storage/logs/optimize.log 2>&1"
 } | crontab -u "$APP_USER" -

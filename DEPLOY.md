@@ -1,0 +1,53 @@
+# Deploying the trading agent to the Linux server
+
+Every push to `main` runs `.github/workflows/deploy.yml`: it checks the code, copies a release to the
+server over SSH and runs `deploy/server-deploy.sh` there. The server keeps its own `config/config.php`
+(broker keys), `storage/` and database, so a deploy never overwrites them.
+
+## One-time setup
+
+1. **GitHub secrets** (repo > Settings > Secrets and variables > Actions): `SSH_HOST`, `SSH_USER`
+   (must be `root`), `SSH_PASSWORD`.
+2. **DNS**: point the A record of `trading.goonline.co.za` at the server. Until it does, the deploy
+   still works but HTTPS cannot be issued (re-run the workflow once DNS resolves).
+3. **Move the current data** (strategies, trades, journal, settings) so the server starts where the laptop is:
+   ```
+   bash deploy/export-db.sh                                  # on the laptop -> /tmp/trading-agent-dump.sql
+   ssh root@SERVER 'mkdir -p /opt/trading-agent/deploy'
+   scp /tmp/trading-agent-dump.sql root@SERVER:/opt/trading-agent/deploy/dump.sql
+   ```
+   It is only loaded into an empty database, i.e. before the first deploy finishes.
+4. **Deploy**: push to `main`, or run the workflow by hand (Actions > Deploy Trading Agent > Run workflow).
+   The dashboard password is generated on the server and saved to `/root/trading-agent-dashboard-password.txt`
+   (it is not printed in the build log).
+
+## Cut over from the laptop to the server (order matters)
+
+Two machines must never trade one broker account. Do it in this order:
+
+1. Server is deployed and `https://trading.goonline.co.za/health.php` says `"status": "running"`.
+2. **Laptop off**: `php bin/runner.php off` (cron keeps firing but exits at once; open positions stay on the
+   broker and the server manages them).
+3. **Server on**, from your own terminal (the values are typed hidden and never pass through GitHub):
+   ```
+   ssh -t root@SERVER 'bash /opt/trading-agent/deploy/set-exness.sh'
+   ssh root@SERVER 'sudo -u trader php /opt/trading-agent/bin/exness.php'              # read-only check
+   ssh root@SERVER 'sudo -u trader php /opt/trading-agent/bin/exness.php --use-exness'
+   ```
+Back to the laptop: `php bin/runner.php on` there, and switch the server off the same way (`runner.php off`).
+
+## Is the agent running?
+
+- **Dashboard**: the coloured bar under the header on every page: green = cycles arriving, amber = the last
+  cycle failed, red = no cycle for 3 minutes (cron or server down), grey = switched off on this machine.
+  It also shows the last cycle time, open trades and time of the last trade.
+- **`/health.php`**: public JSON with no balances. HTTP 200 when running/degraded, 503 when stale or off. Point an
+  uptime monitor (UptimeRobot, Better Stack, ...) at it to be alerted when the agent stops.
+- **Terminal**: `php bin/runner.php status` on either machine.
+
+## Things to know
+
+- Trades are rare by design: the strategies act on hourly/daily bars, so "running" with no trades is normal.
+- The deploy leaves the server clock alone; the cron schedule pins its own UTC time (`CRON_TZ=UTC`).
+- Port 8000 on the server must be free; the deploy refuses to start over another service.
+- If HTTPS failed, the login page is plain HTTP: do not use the domain until a re-run issues the certificate.
