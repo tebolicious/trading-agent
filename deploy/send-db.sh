@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # One-time, from the laptop: copy this machine's database (strategies, trades, journal, settings, candles) to the server.
-#   bash deploy/send-db.sh [user@host]          (default root@trading.goonline.co.za)
+#   bash deploy/send-db.sh [user@host]          (default root@156.38.215.58)
 # You type the server's SSH password yourself. The NEXT deploy (push to main, or re-run the workflow) imports it
 # automatically, backs up the server's database first and leaves the server in paper mode. See DEPLOY.md.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-DEST=${1:-root@trading.goonline.co.za}
+DEST=${1:-root@156.38.215.58}
 OUT=$(mktemp /tmp/trading-agent-dump.XXXXXX)
 trap 'rm -f "$OUT"' EXIT
 bash deploy/export-db.sh "$OUT"
