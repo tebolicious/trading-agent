@@ -189,8 +189,25 @@ $pages = [
     'settings' => 'Settings',
     'playbook' => 'Playbook',
 ];
-if (!isset($pages[$page])) {
+$hiddenPages = ['backtest' => 'Backtest trades'];   // reachable by link, not in the menu
+if (!isset($pages[$page]) && !isset($hiddenPages[$page])) {
     $page = 'dashboard';
+}
+if ($page === 'backtest' && !empty($_GET['csv'])) {   // download the rebuilt trades as CSV
+    $b = Db::one('SELECT * FROM backtests WHERE id = ?', [(int) ($_GET['id'] ?? 0)]);
+    if (!$b) {
+        http_response_code(404);
+        exit('No such backtest result');
+    }
+    $g = TA\BacktestTrades::generate($b);
+    header('Content-Type: text/csv');
+    header('Content-Disposition: attachment; filename="' . preg_replace('/[^A-Za-z0-9_-]/', '', "{$b['class']}_{$b['symbol']}_{$b['timeframe']}_{$b['sample']}") . '.csv"');
+    $out = fopen('php://output', 'w');
+    fputcsv($out, ['n', 'entered_utc', 'side', 'entry', 'stop', 'target', 'exited_utc', 'exit', 'how', 'result_r']);
+    foreach ($g['trades'] as $k => $t) {
+        fputcsv($out, [$k + 1, gmdate('Y-m-d H:i', $t['entry_ts']), $t['side'], $t['entry'], $t['stop'], $t['target'], gmdate('Y-m-d H:i', $t['exit_ts']), $t['exit'], $t['reason'], round($t['r'], 3)]);
+    }
+    exit;
 }
 $mode = Settings::get('mode');
 try {

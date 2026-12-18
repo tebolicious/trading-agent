@@ -51,7 +51,7 @@ $tests = $runId ? TA\Db::all("SELECT * FROM backtests WHERE run_id=? AND sample=
       <td class="num"><?= rfmt($b['avg_win_r']) ?></td><td class="num"><?= rfmt($b['avg_loss_r']) ?></td>
       <td class="num <?= $b['expectancy_r'] >= 0 ? 'pos' : 'neg' ?>"><?= rfmt($b['expectancy_r']) ?></td>
       <td class="num"><?= number_format((float) $b['profit_factor'], 2) ?></td><td class="num"><?= number_format((float) $b['max_dd_r'], 1) ?>R</td>
-      <td><?= $b['selected'] ? '<span class="status active">chosen</span>' : '' ?></td>
+      <td><?= $b['selected'] ? '<span class="status active">chosen</span> ' : '' ?><a class="btn small" href="?page=backtest&amp;id=<?= (int) $b['id'] ?>">View trades</a></td>
     </tr>
     <?php endforeach; ?>
   </table>
