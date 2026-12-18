@@ -68,3 +68,8 @@ mode so it never starts trading by itself.
 Start trading: switch the laptop off (`php bin/runner.php off`), then run the workflow by hand
 (Actions > Deploy Trading Agent > Run workflow) with **use_exness** ticked. It checks the Exness account read-only first
 and only then switches the server's agent to `exness`.
+
+## Looking at the server's data on the laptop
+
+`bash deploy/pull-db.sh` copies the server's trades, strategies, journal and settings here (needs `php bin/runner.php off`
+first; it backs up your local database, keeps your local candle history and forces the laptop to paper mode).
