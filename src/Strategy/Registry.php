@@ -27,6 +27,7 @@ final class Registry
         'FibTrendPullback' => FibTrendPullback::class,
         'BandMeanReversion' => BandMeanReversion::class,
         'VolumeBreakoutRetest' => VolumeBreakoutRetest::class,
+        'TrendLondonBreakout' => TrendLondonBreakout::class,   // our own combination (see LEARNINGS.md)
     ];
 
     /**
@@ -34,7 +35,7 @@ final class Registry
      * must NOT activate on the live server. Take a name out of this list only after it passed the walk-forward
      * (see DEPLOY.md > Adding a strategy).
      */
-    public const RESEARCH_ONLY = ['FibTrendPullback', 'BandMeanReversion', 'VolumeBreakoutRetest'];
+    public const RESEARCH_ONLY = ['FibTrendPullback', 'BandMeanReversion', 'VolumeBreakoutRetest', 'TrendLondonBreakout'];
 
     /** Timeframes each strategy is designed for (others are skipped). */
     public const TIMEFRAMES = [
@@ -49,7 +50,8 @@ final class Registry
         'SilverBullet' => ['5m', '15m'],
         'FibTrendPullback' => ['1h', '1d'],
         'BandMeanReversion' => ['1h', '1d'],
-        'VolumeBreakoutRetest' => ['15m', '1h'],   // needs tick volume: only Exness candles carry it   // on daily candles there are too few crosses to test
+        'VolumeBreakoutRetest' => ['15m', '1h'],
+        'TrendLondonBreakout' => ['15m', '1h'],   // needs tick volume: only Exness candles carry it   // on daily candles there are too few crosses to test
     ];
 
     public static function supports(string $key, string $tf): bool

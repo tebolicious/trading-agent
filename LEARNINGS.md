@@ -42,6 +42,22 @@ replay -99% on 1h. The two "positives" are noise: BandMeanReversion USDJPY 1d (+
 (+0.07R, t +0.5). The three classes are kept in `Registry::RESEARCH_ONLY`, so the live optimizer never activates them.
 The article's own claims (win rates, "most profitable") are marketing, not evidence.
 
+## Our own combination: trend-aligned London breakout (2026-12-18)
+
+`TrendLondonBreakout` = the London open breakout, taken only when it agrees with the daily trend (last completed daily
+close vs a rising/falling daily EMA). One tunable number (EMA 20 or 50), chosen before testing. Registered in
+`RESEARCH_ONLY`. Plain LondonBreakout with the live parameters is the comparison. 21 tests in total (7 market/timeframe
+cases x plain / EMA50 / EMA20).
+- The filter improved expectancy in 6 of 7 cases, e.g. USDJPY 1h +0.06R -> +0.12R (EMA50) / +0.14R (EMA20, t +2.06),
+  EURUSD 1h -0.01R -> +0.08R, USDJPY 15m +0.08R -> +0.26R (t +2.32, 74 trades). Gold 1h got worse (+0.05R -> +0.01R).
+- On the three FX pairs where the base parameters were never tuned (EURUSD, GBPUSD, AUDUSD, 775 trades): +0.03R to
+  +0.04R per trade, t +0.9 to +1.1, versus -0.01R for the plain strategy. Real but small, and not significant.
+- Weak points: first half of the history is about zero (e.g. USDJPY -0.01R, then +0.24R), so the edge looks recent;
+  the base parameters were tuned on USDJPY; with 21 tests a t of 2 is expected by luck; about 35 trades a year per market.
+- The standard walk-forward cannot judge it: 8-month training windows hold too few trades, so almost no folds activate.
+- Verdict: promising, not proven. Worth a forward demo trial, not worth more filters (each extra filter we test makes
+  the result less believable).
+
 ## To implement (in suggested order)
 
 1. **Collect 50+ demo trades** on the 3 active strategies before changing anything. Compare their real win rate and
