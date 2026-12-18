@@ -6,9 +6,12 @@
 set -euo pipefail
 CFG=${CFG:-/opt/trading-agent/config/config.php}
 [ -f "$CFG" ] || { echo "$CFG not found - deploy first"; exit 1; }
-read -rp "Exness account id: " ACC
-read -rsp "Exness API key: " KEY; echo
-read -rsp "Exness secret key: " SEC; echo
+# From the deploy pipeline the three values arrive as EXNESS_* environment variables (GitHub secrets);
+# in your own terminal they are typed here instead.
+ACC=${EXNESS_ACCOUNT_ID:-}; KEY=${EXNESS_API_KEY:-}; SEC=${EXNESS_SECRET_KEY:-}
+[ -n "$ACC" ] || read -rp "Exness account id: " ACC
+[ -n "$KEY" ] || { read -rsp "Exness API key: " KEY; echo; }
+[ -n "$SEC" ] || { read -rsp "Exness secret key: " SEC; echo; }
 export ACC KEY SEC CFG
 php -r '
 $f = getenv("CFG"); $s = file_get_contents($f);

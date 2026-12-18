@@ -5,6 +5,9 @@ name: Deploy Trading Agent
 #   SSH_HOST      server address (trading.goonline.co.za once its DNS points there)
 #   SSH_USER      root (the deploy installs packages and services)
 #   SSH_PASSWORD  that user's SSH password
+# Optional:
+#   DASHBOARD_PASSWORD  the dashboard login; applied on every deploy (if unset, the server keeps its own)
+#   EXNESS_API_KEY, EXNESS_SECRET_KEY, EXNESS_ACCOUNT_ID  broker credentials written to the server's config.php (all three or none)
 # The deploy never touches config/config.php (broker keys), storage/ or the database on the server.
 
 on:
@@ -13,6 +16,11 @@ on:
     paths-ignore:
       - '**.md'
   workflow_dispatch:
+    inputs:
+      use_exness:
+        description: "Switch the server's agent to Exness trading (tick only after the laptop is off)"
+        type: boolean
+        default: false
 
 concurrency:
   group: deploy-trading-agent
@@ -70,12 +78,19 @@ jobs:
 
       - name: Install and restart on the server
         uses: appleboy/ssh-action@v1.0.3
+        env:
+          DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
+          EXNESS_API_KEY: ${{ secrets.EXNESS_API_KEY }}
+          EXNESS_SECRET_KEY: ${{ secrets.EXNESS_SECRET_KEY }}
+          EXNESS_ACCOUNT_ID: ${{ secrets.EXNESS_ACCOUNT_ID }}
+          USE_EXNESS: ${{ inputs.use_exness && '1' || '' }}
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           password: ${{ secrets.SSH_PASSWORD }}
           port: 22
           command_timeout: 20m
+          envs: DASHBOARD_PASSWORD,EXNESS_API_KEY,EXNESS_SECRET_KEY,EXNESS_ACCOUNT_ID,USE_EXNESS
           script: |
             set -e
             tar -xzOf /tmp/trading-agent-release.tar.gz ./deploy/server-deploy.sh > /tmp/ta-server-deploy.sh

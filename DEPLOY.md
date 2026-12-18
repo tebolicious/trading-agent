@@ -51,3 +51,20 @@ Back to the laptop: `php bin/runner.php on` there, and switch the server off the
 - The deploy leaves the server clock alone; the cron schedule pins its own UTC time (`CRON_TZ=UTC`).
 - Port 8000 on the server must be free; the deploy refuses to start over another service.
 - If HTTPS failed, the login page is plain HTTP: do not use the domain until a re-run issues the certificate.
+
+## Fully automatic: secrets, database and "start trading"
+
+Optional repository secrets the deploy applies to the server (nothing here is stored in git):
+
+| Secret | Effect |
+|---|---|
+| `DASHBOARD_PASSWORD` | the dashboard login, re-applied on every deploy |
+| `EXNESS_API_KEY`, `EXNESS_SECRET_KEY`, `EXNESS_ACCOUNT_ID` | written to the server's `config/config.php` (all three or none) |
+
+Database: run `bash deploy/send-db.sh` once on the laptop (you type the server's SSH password). The next deploy
+backs up the server's database to `/root/db-backups/`, imports the laptop's data once, and sets the server to **paper**
+mode so it never starts trading by itself.
+
+Start trading: switch the laptop off (`php bin/runner.php off`), then run the workflow by hand
+(Actions > Deploy Trading Agent > Run workflow) with **use_exness** ticked. It checks the Exness account read-only first
+and only then switches the server's agent to `exness`.

@@ -37,6 +37,55 @@ log "Application (PHP, MySQL, cron, web service)"
 APP_DIR="$APP_DIR" APP_USER="$APP_USER" QUIET_SECRETS=1 bash "$APP_DIR/deploy/install-server.sh"
 systemctl restart trading-web
 
+log "Dashboard password (only when the DASHBOARD_PASSWORD secret is set)"
+if [ -n "${DASHBOARD_PASSWORD:-}" ]; then
+  CFG="$APP_DIR/config/config.php" php -r '
+    $f = getenv("CFG"); $pw = getenv("DASHBOARD_PASSWORD");
+    $h = password_hash($pw, PASSWORD_DEFAULT);
+    $s = preg_replace_callback("/(\x27web_password_hash\x27\s*=>\s*)\x27[^\x27]*\x27/", fn ($m) => $m[1] . var_export($h, true), file_get_contents($f), 1, $n);
+    $c = null; file_put_contents($f, $s); $c = require $f;
+    if (!$n || !password_verify($pw, $c["web_password_hash"] ?? "")) { fwrite(STDERR, "could not set the dashboard password\n"); exit(1); }
+    echo "dashboard password set from the DASHBOARD_PASSWORD secret\n";'
+else
+  echo "no DASHBOARD_PASSWORD secret: keeping the password already in config.php"
+fi
+
+log "Exness credentials (only when the EXNESS_* secrets are set)"
+if [ -n "${EXNESS_API_KEY:-}" ] && [ -n "${EXNESS_SECRET_KEY:-}" ] && [ -n "${EXNESS_ACCOUNT_ID:-}" ]; then
+  CFG="$APP_DIR/config/config.php" bash "$APP_DIR/deploy/set-exness.sh" | head -1
+elif [ -n "${EXNESS_API_KEY:-}${EXNESS_SECRET_KEY:-}${EXNESS_ACCOUNT_ID:-}" ]; then
+  echo "ERROR: set all three secrets EXNESS_API_KEY, EXNESS_SECRET_KEY and EXNESS_ACCOUNT_ID (or none)"; exit 1
+else
+  echo "no EXNESS_* secrets: keeping the credentials already in config.php"
+fi
+
+log "One-time database import (only if $APP_DIR/deploy/dump.sql was sent with deploy/send-db.sh)"
+DUMP="$APP_DIR/deploy/dump.sql"
+if [ -f "$DUMP" ] && [ ! -f "$APP_DIR/storage/.dump-loaded" ]; then
+  BK=/root/db-backups; mkdir -p "$BK"; chmod 700 "$BK"; TS=$(date -u +%Y%m%d-%H%M%S)
+  mysqldump --no-tablespaces trading_agent > "$BK/before-import-$TS.sql"
+  echo "backed up the current server database to $BK/before-import-$TS.sql"
+  # same lock the agent uses: cycles skip themselves while the import runs
+  flock "$APP_DIR/storage/agent.lock" mysql trading_agent < "$DUMP"
+  # Never inherit the laptop's heartbeat, and never start trading on the broker by itself: the server comes up in
+  # paper mode and you switch it on after adding the Exness keys (see DEPLOY.md).
+  mysql trading_agent -e "DELETE FROM settings WHERE name LIKE 'hb\\_%'; REPLACE INTO settings (name, value) VALUES ('mode', 'paper');"
+  mv "$DUMP" "$BK/imported-dump-$TS.sql"
+  touch "$APP_DIR/storage/.dump-loaded"
+  echo "imported: $(mysql -N trading_agent -e 'SELECT COUNT(*) FROM strategies') strategies, $(mysql -N trading_agent -e 'SELECT COUNT(*) FROM trades') trades. Mode set to paper."
+elif [ -f "$APP_DIR/storage/.dump-loaded" ]; then
+  echo "already imported earlier (delete $APP_DIR/storage/.dump-loaded to allow another import)"
+else
+  echo "no dump to import"
+fi
+
+if [ "${USE_EXNESS:-}" = "1" ]; then
+  log "Switch the server's agent to Exness (manual run with use_exness ticked)"
+  sudo -u "$APP_USER" php "$APP_DIR/bin/exness.php" | head -3          # read-only check; stops the deploy if it fails
+  sudo -u "$APP_USER" php "$APP_DIR/bin/exness.php" --use-exness | tail -1
+  echo "REMINDER: the laptop agent must be off (php bin/runner.php off) or two machines trade one account."
+fi
+
 log "nginx for $DOMAIN"
 for pkg in nginx certbot python3-certbot-nginx; do
   dpkg -s "$pkg" >/dev/null 2>&1 || { apt-get update -q; apt-get install -y -q nginx certbot python3-certbot-nginx >/dev/null; break; }
