@@ -58,6 +58,21 @@ cases x plain / EMA50 / EMA20).
 - Verdict: promising, not proven. Worth a forward demo trial, not worth more filters (each extra filter we test makes
   the result less believable).
 
+## The proposed "daily momentum scalper" (5m, EURUSD/GBPUSD/USDJPY), tested 2026-12-18
+
+Built exactly as specified in `SessionRetestScalper` (Asian-range break on a 5m close, retest, RSI + 5m EMA + 15m EMA
+confirmation, stop beyond the retest swing, 1.5R target, out by the end of the NY morning, both directions). Nothing was
+tuned. Two years of Exness 5m candles, 922 trades pooled:
+- Trades per day across the three pairs: **1.8** (the proposal's target was 3-10).
+- Win rate **38%**; it needs 46% at the Exness quoted spreads (51% at the project's conservative 1.5 pips).
+- Net expectancy **-0.17R** per trade, profit factor 0.72, t -4.9. Maximum drawdown 55% at 0.5% risk (target was < 8%).
+- Even with zero costs it is -0.05R (t -1.2): there is no edge before costs, and the spread then costs roughly 0.12R
+  per trade because a 5-minute stop is only a few pips.
+- Same direction as the research the proposal cited: the 2022 paper found modest costs erase currency technical-rule
+  profits. The proposal's "targets" table is a wish list, not a result.
+- An "adaptive intelligence engine" is not worth building on top of this: it can only choose between configurations
+  that have an edge, and adding switches adds ways to overfit. Parked.
+
 ## To implement (in suggested order)
 
 1. **Collect 50+ demo trades** on the 3 active strategies before changing anything. Compare their real win rate and
