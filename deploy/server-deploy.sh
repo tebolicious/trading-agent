@@ -90,7 +90,12 @@ log "nginx for $DOMAIN"
 for pkg in nginx certbot python3-certbot-nginx; do
   dpkg -s "$pkg" >/dev/null 2>&1 || { apt-get update -q; apt-get install -y -q nginx certbot python3-certbot-nginx >/dev/null; break; }
 done
-cat > /etc/nginx/sites-available/trading-agent <<'NGINX'
+SITE=/etc/nginx/sites-available/trading-agent
+if [ -f "$SITE" ] && grep -q 'ssl_certificate' "$SITE"; then
+  # certbot already added the HTTPS block: rewriting the file would wipe it (and the browser would land on another site)
+  echo "keeping $SITE (HTTPS already configured by certbot)"
+else
+  cat > "$SITE" <<'NGINX'
 # Managed by the trading-agent deploy. HTTPS is added by certbot (it edits this file).
 server {
     listen 80;
@@ -108,8 +113,9 @@ server {
     location ~ /\. { deny all; }
 }
 NGINX
-sed -i "s/server_name .*;/server_name $DOMAIN;/" /etc/nginx/sites-available/trading-agent
-ln -sf /etc/nginx/sites-available/trading-agent /etc/nginx/sites-enabled/trading-agent
+  sed -i "s/server_name .*;/server_name $DOMAIN;/" "$SITE"
+fi
+ln -sf "$SITE" /etc/nginx/sites-enabled/trading-agent
 nginx -t
 systemctl enable --now nginx >/dev/null 2>&1 || true
 systemctl reload nginx
@@ -117,6 +123,10 @@ systemctl reload nginx
 log "HTTPS certificate (needs $DOMAIN to already point at this server)"
 if [ -d "/etc/letsencrypt/live/$DOMAIN" ]; then
   echo "certificate already present; certbot's timer renews it"
+  if ! grep -q 'ssl_certificate' "$SITE"; then
+    # the site file was reset (e.g. by an older deploy): re-attach the existing certificate, no new issue
+    certbot install --nginx --cert-name "$DOMAIN" --non-interactive --redirect && echo "HTTPS re-attached to the existing certificate"
+  fi
 elif certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos --register-unsafely-without-email --redirect; then
   echo "HTTPS enabled for $DOMAIN"
 else
