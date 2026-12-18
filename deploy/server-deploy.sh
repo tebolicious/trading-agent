@@ -75,6 +75,15 @@ else
   echo "         Until then the dashboard login is NOT encrypted - do not use it over the domain."
 fi
 
+log "Does HTTPS for $DOMAIN reach THIS app? (another site on this server may answer 443 instead)"
+if curl -sk --max-time 10 --resolve "$DOMAIN:443:127.0.0.1" "https://$DOMAIN/health.php" | grep -q '"status"'; then
+  echo "yes: https://$DOMAIN/health.php is served by the trading agent"
+else
+  echo "WARNING: https://$DOMAIN is NOT answered by the trading agent. With no certificate for $DOMAIN, nginx hands port 443"
+  echo "         to another site's default server (that is how the browser ends up on the wrong app)."
+  echo "         Fix: certbot --nginx -d $DOMAIN --non-interactive --agree-tos --register-unsafely-without-email --redirect"
+fi
+
 log "Wait for the agent's first heartbeat (cron runs every minute)"
 status=""
 for i in $(seq 1 30); do
