@@ -52,7 +52,7 @@ fi
 
 log "Exness credentials (only when the EXNESS_* secrets are set)"
 if [ -n "${EXNESS_API_KEY:-}" ] && [ -n "${EXNESS_SECRET_KEY:-}" ] && [ -n "${EXNESS_ACCOUNT_ID:-}" ]; then
-  CFG="$APP_DIR/config/config.php" bash "$APP_DIR/deploy/set-exness.sh" | head -1
+  CFG="$APP_DIR/config/config.php" bash "$APP_DIR/deploy/set-exness.sh" | sed -n '1p'
 elif [ -n "${EXNESS_API_KEY:-}${EXNESS_SECRET_KEY:-}${EXNESS_ACCOUNT_ID:-}" ]; then
   echo "ERROR: set all three secrets EXNESS_API_KEY, EXNESS_SECRET_KEY and EXNESS_ACCOUNT_ID (or none)"; exit 1
 else
@@ -81,7 +81,7 @@ fi
 
 if [ "${USE_EXNESS:-}" = "1" ]; then
   log "Switch the server's agent to Exness (manual run with use_exness ticked)"
-  sudo -u "$APP_USER" php "$APP_DIR/bin/exness.php" | head -3          # read-only check; stops the deploy if it fails
+  sudo -u "$APP_USER" php "$APP_DIR/bin/exness.php" | sed -n '1,3p'     # read-only check; stops the deploy if it fails
   sudo -u "$APP_USER" php "$APP_DIR/bin/exness.php" --use-exness | tail -1
   echo "REMINDER: the laptop agent must be off (php bin/runner.php off) or two machines trade one account."
 fi
