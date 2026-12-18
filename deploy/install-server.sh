@@ -74,10 +74,12 @@ if [ ! -f "$CFG" ]; then
     [$_, $src, $dst, $db, $hash, $tok] = $argv;
     $s = file_get_contents($src);
     $s = str_replace("'"'"'pass'"'"' => '"'"'CHANGE_ME'"'"'", "'"'"'pass'"'"' => " . var_export($db, true), $s);
-    $s = preg_replace("/'"'"'web_password_hash'"'"' => '"'"''"'"'/", "'"'"'web_password_hash'"'"' => " . var_export($hash, true), $s, 1);
-    $s = preg_replace("/'"'"'mt5_bridge_token'"'"' => '"'"'[^'"'"']*'"'"'/", "'"'"'mt5_bridge_token'"'"' => " . var_export($tok, true), $s, 1);
+    $s = preg_replace_callback("/'"'"'web_password_hash'"'"' => '"'"''"'"'/", fn () => "'"'"'web_password_hash'"'"' => " . var_export($hash, true), $s, 1);
+    $s = preg_replace_callback("/'"'"'mt5_bridge_token'"'"' => '"'"'[^'"'"']*'"'"'/", fn () => "'"'"'mt5_bridge_token'"'"' => " . var_export($tok, true), $s, 1);
     file_put_contents($dst, $s);
   ' "$APP_DIR/config/config.example.php" "$CFG" "$DB_PASS" "$(php -r "echo password_hash('$WEB_PASS', PASSWORD_DEFAULT);")" "$TOKEN"
+  php -r '$c = require $argv[1]; exit(password_verify($argv[2], $c["web_password_hash"] ?? "") ? 0 : 1);' "$CFG" "$WEB_PASS" \
+    || { echo "ERROR: the dashboard password hash in $CFG does not verify"; exit 1; }
   if [ -n "${QUIET_SECRETS:-}" ]; then
     # CI run: never print secrets into a build log
     umask 077; printf '%s\n' "$WEB_PASS" > "${PASSWORD_FILE:-/root/trading-agent-dashboard-password.txt}"
