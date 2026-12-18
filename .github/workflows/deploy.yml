@@ -53,6 +53,7 @@ jobs:
         run: |
           tar --exclude=.git --exclude=.github --exclude=.claude --exclude=.idea \
               --exclude=config/config.php --exclude='storage/logs/*' --exclude='*.lock' \
+              --exclude=trading-agent-release.tar.gz \
               -czf trading-agent-release.tar.gz .
           ls -lh trading-agent-release.tar.gz
 
