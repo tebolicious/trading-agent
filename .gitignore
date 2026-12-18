@@ -1,0 +1,8 @@
+config/config.php
+storage/*.lock
+storage/logs/*
+!storage/logs/.gitkeep
+.idea/
+.claude/scheduled_tasks.lock
+.claude/settings.local.json
+*.bak

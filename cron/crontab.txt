@@ -1,0 +1,13 @@
+# Trading agent schedule. Install with:  crontab -e  (paste these lines, fix the path)
+# Times below assume the server clock is UTC. Check with: date
+# (Forex week: Sunday 21:00 UTC -> Friday 21:00 UTC)
+APP=/var/www/trading-agent
+
+# IPDE cycle every 5 minutes: sync candles, manage open trades, look for setups
+*/5 * * * *   php $APP/bin/agent.php    >> $APP/storage/logs/agent.log 2>&1
+
+# Nightly learning: re-test every strategy and (re)activate or retire (after NY close)
+30 22 * * 0-4 php $APP/bin/optimize.php >> $APP/storage/logs/optimize.log 2>&1
+
+# Weekly Claude coaching review (Saturday morning). Needs `claude` logged in for this user.
+0 7 * * 6     php $APP/bin/review.php   >> $APP/storage/logs/review.log 2>&1
