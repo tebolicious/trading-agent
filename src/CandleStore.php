@@ -61,7 +61,7 @@ final class CandleStore
      */
     public static function series(string $symbol, string $tf, int $limit = 0, ?int $sinceTs = null): array
     {
-        $sql = 'SELECT ts, open, high, low, close FROM ' . self::$seriesTable . ' WHERE symbol = ? AND timeframe = ?';
+        $sql = 'SELECT ts, open, high, low, close, volume FROM ' . self::$seriesTable . ' WHERE symbol = ? AND timeframe = ?';
         $args = [$symbol, $tf];
         if ($sinceTs !== null) {
             $sql .= ' AND ts >= ?';
@@ -71,13 +71,14 @@ final class CandleStore
             $sql = "SELECT * FROM ($sql ORDER BY ts DESC LIMIT " . (int) $limit . ') x';
         }
         $rows = Db::all($sql . ' ORDER BY ts ASC', $args);
-        $s = ['ts' => [], 'o' => [], 'h' => [], 'l' => [], 'c' => []];
+        $s = ['ts' => [], 'o' => [], 'h' => [], 'l' => [], 'c' => [], 'v' => []];
         foreach ($rows as $r) {
             $s['ts'][] = (int) $r['ts'];
             $s['o'][] = (float) $r['open'];
             $s['h'][] = (float) $r['high'];
             $s['l'][] = (float) $r['low'];
             $s['c'][] = (float) $r['close'];
+            $s['v'][] = (float) ($r['volume'] ?? 0);   // tick volume (0 on older Yahoo FX candles)
         }
         return $s;
     }

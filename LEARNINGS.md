@@ -31,6 +31,17 @@ is the bar for "proven"; below that it is "promising, not proven").
 - Exness facts: only accounts on the "Exness" platform can use the Trader API (not MT4/MT5); candle history is limited
   to 2 requests/second; deal history comes back as `items[].deal`.
 
+## ACY "Top 5 strategies" article, tested 2026-12-18
+
+Of its five, three were new enough to build (the rest already exist here, are vague, or cannot be tested):
+`FibTrendPullback`, `BandMeanReversion`, `VolumeBreakoutRetest`. Scalping needs order flow (DOM) we do not have, and
+the article's "smart money" section gives no rules (we already have LiquiditySweep and SilverBullet).
+Walk-forward on Exness prices, 27 symbol/timeframe combinations (USDJPY, XAUUSD, EURUSD, GBPUSD, AUDUSD):
+**none passed.** Significantly negative: VolumeBreakoutRetest USDJPY 1h (t -2.43) and AUDUSD 1h (t -2.86). Combined
+replay -99% on 1h. The two "positives" are noise: BandMeanReversion USDJPY 1d (+1.0R on 13 trades, t +1.3) and AUDUSD 1h
+(+0.07R, t +0.5). The three classes are kept in `Registry::RESEARCH_ONLY`, so the live optimizer never activates them.
+The article's own claims (win rates, "most profitable") are marketing, not evidence.
+
 ## To implement (in suggested order)
 
 1. **Collect 50+ demo trades** on the 3 active strategies before changing anything. Compare their real win rate and

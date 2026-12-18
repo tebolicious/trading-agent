@@ -23,7 +23,18 @@ final class Registry
         'TimeOfDay' => TimeOfDay::class,
         'FixReversal' => FixReversal::class,
         'SilverBullet' => SilverBullet::class,
+        // From the ACY "Top 5 strategies" article (backtest on Exness data before relying on them: see LEARNINGS.md)
+        'FibTrendPullback' => FibTrendPullback::class,
+        'BandMeanReversion' => BandMeanReversion::class,
+        'VolumeBreakoutRetest' => VolumeBreakoutRetest::class,
     ];
+
+    /**
+     * Strategies that are registered (so backtest.php / walkforward.php / trial.php work) but that the nightly optimizer
+     * must NOT activate on the live server. Take a name out of this list only after it passed the walk-forward
+     * (see DEPLOY.md > Adding a strategy).
+     */
+    public const RESEARCH_ONLY = ['FibTrendPullback', 'BandMeanReversion', 'VolumeBreakoutRetest'];
 
     /** Timeframes each strategy is designed for (others are skipped). */
     public const TIMEFRAMES = [
@@ -35,7 +46,10 @@ final class Registry
         'TrendSweepHtf' => ['5m', '15m', '1h'],
         'TimeOfDay' => ['1h'],
         'FixReversal' => ['1h'],
-        'SilverBullet' => ['5m', '15m'],   // on daily candles there are too few crosses to test
+        'SilverBullet' => ['5m', '15m'],
+        'FibTrendPullback' => ['1h', '1d'],
+        'BandMeanReversion' => ['1h', '1d'],
+        'VolumeBreakoutRetest' => ['15m', '1h'],   // needs tick volume: only Exness candles carry it   // on daily candles there are too few crosses to test
     ];
 
     public static function supports(string $key, string $tf): bool

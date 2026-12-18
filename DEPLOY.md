@@ -73,3 +73,16 @@ and only then switches the server's agent to `exness`.
 
 `bash deploy/pull-db.sh` copies the server's trades, strategies, journal and settings here (needs `php bin/runner.php off`
 first; it backs up your local database, keeps your local candle history and forces the laptop to paper mode).
+
+## Adding a strategy (research first, then live)
+
+1. Write `src/Strategy/YourStrategy.php` (see `FibTrendPullback.php` for the shape) and register it in `Registry::CLASSES`.
+   Add its name to `Registry::RESEARCH_ONLY` so the server's nightly optimizer cannot switch it on yet.
+2. Import the candles you need (`php bin/import_exness.php SYMBOL 1h,1d`) and test on Exness prices:
+   `php bin/backtest.php --source=exness YourStrategy USDJPY 1h` then
+   `php bin/walkforward.php --source=exness --symbols=USDJPY,XAUUSD --classes=YourStrategy 1h,1d`.
+   Count every symbol/timeframe you tried: the more you try, the more likely one looks good by luck.
+3. Only if it holds (positive after costs, t >= 2, 50+ trades) remove it from `RESEARCH_ONLY`, push to `main`, and the
+   pipeline puts it on the server. The optimizer there re-tests it and activates it only if it passes its own gates.
+   To watch one before trusting it, pin a forward trial on the demo account: `php bin/trial.php YourStrategy SYMBOL TF`.
+4. Anything that stays in `RESEARCH_ONLY` is still deployed (the code is harmless) but never trades.

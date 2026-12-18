@@ -26,7 +26,7 @@ final class Optimizer
         $summary = [];
         foreach (Settings::list('watchlist') as $symbol) {
             foreach (Settings::timeframes() as $tf) {
-                foreach (array_keys(Registry::CLASSES) as $key) {
+                foreach (array_diff(array_keys(Registry::CLASSES), Registry::RESEARCH_ONLY) as $key) {
                     if (!Registry::supports($key, $tf)) {
                         continue;
                     }
