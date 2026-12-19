@@ -84,6 +84,17 @@ candles, 13 market-neutral strategies, daily and hourly, costs 0.02% (BTC) / 0.0
 - Swap cost on longs and the account size (0.01 BTC is about $470 of exposure on a ~$515 account) make it harder still.
 - Decision: crypto is NOT added. The cost model was reverted. Re-test when there is a new idea, not by retuning these.
 
+### Crypto proposal: trend pullback, breakout-retest and range strategies (tested 2026-12-19)
+
+Built exactly as pasted (1h EMA50/200 trend with 15m EMA20 pullback, RSI, MACD and volume; 20-bar volume breakout and
+retest; ADX < 20 range trading; 1.5 ATR stop, 2R target), nothing tuned, 2 years of Exness 15m candles, BTCUSD + ETHUSD,
+cost 0.02% / 0.08% of price. Results (pooled, net of costs):
+- A trend pullback: 3,473 trades, win 35% (needs 37%), -0.04R, t -1.8. Long-only (spot) -0.07R, t -2.1. Gross it is +0.05R.
+- B breakout + retest: 1,573 trades, win 34% (needs 38%), -0.08R, t -2.6. BTC alone +0.07R (t +1.2), ETH -0.17R (t -4.4).
+- C range trading: 751 trades, win 25% (needs 31%), -0.19R, t -3.5. Loses even with zero costs.
+- The proposal's own acceptance targets (win rate above 45%, profit factor above 1.3) are far from these results.
+- Crypto code was reverted; the strategy files are kept outside the repo (scratchpad/crypto-research) for a re-run.
+
 ## To implement (in suggested order)
 
 1. **Collect 50+ demo trades** on the 3 active strategies before changing anything. Compare their real win rate and
