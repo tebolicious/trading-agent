@@ -73,6 +73,17 @@ tuned. Two years of Exness 5m candles, 922 trades pooled:
 - An "adaptive intelligence engine" is not worth building on top of this: it can only choose between configurations
   that have an edge, and adding switches adds ways to overfit. Parked.
 
+## Crypto (BTCUSD, ETHUSD on Exness), tested 2026-12-19
+
+Both trade 24/7 on the Exness demo account (spread about 0.014% BTC, 0.064% ETH). Walk-forward on 6 years of Exness
+candles, 13 market-neutral strategies, daily and hourly, costs 0.02% (BTC) / 0.08% (ETH) of price at entry:
+- **Nothing passed.** Best t-stats: DonchianBreakout ETH 1h +1.67 (762 trades, +0.10R), EmaCross BTC 1h +1.61
+  (353 trades, +0.15R), DonchianBreakout BTC 1d +1.09 (32 trades). The bar is t >= 2 with 50+ trades.
+- Demo replay of everything together: -88.6% over 5.5 years (daily only +57% on t +1.32, hourly -37%).
+- Many rows lose outright (BandMeanReversion BTC 1h -0.50R, t -4.6); several FX-style strategies make no crypto trades.
+- Swap cost on longs and the account size (0.01 BTC is about $470 of exposure on a ~$515 account) make it harder still.
+- Decision: crypto is NOT added. The cost model was reverted. Re-test when there is a new idea, not by retuning these.
+
 ## To implement (in suggested order)
 
 1. **Collect 50+ demo trades** on the 3 active strategies before changing anything. Compare their real win rate and
