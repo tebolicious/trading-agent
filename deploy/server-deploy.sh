@@ -68,6 +68,14 @@ else
   echo "no EXNESS_* secrets: keeping the credentials already in config.php"
 fi
 
+log "One-time setting: max_leverage 30 (lets the dynamic 5-10% risk reach USDJPY's 55-pip stops; change it later on the Settings page)"
+if [ ! -f "$APP_DIR/storage/.leverage-30-applied" ]; then
+  sudo -u "$APP_USER" php -r 'require $argv[1] . "/bin/_cli.php"; TA\Settings::set("max_leverage", "30"); echo "max_leverage = ", TA\Settings::get("max_leverage"), "\n";' "$APP_DIR"
+  touch "$APP_DIR/storage/.leverage-30-applied"; chown "$APP_USER": "$APP_DIR/storage/.leverage-30-applied" 2>/dev/null || true
+else
+  echo "already applied once; the value on the Settings page is left alone"
+fi
+
 log "One-time database import (only if $APP_DIR/deploy/dump.sql was sent with deploy/send-db.sh)"
 DUMP="$APP_DIR/deploy/dump.sql"
 if [ -f "$DUMP" ] && [ ! -f "$APP_DIR/storage/.dump-loaded" ]; then
