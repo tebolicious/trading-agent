@@ -16,6 +16,10 @@ final class Settings
         'timeframes'             => '1h,15m',
         'starting_balance'       => '1000',   // paper account, USD
         'risk_per_trade_pct'     => '1',      // % of balance risked per trade
+        'dynamic_risk'           => '0',      // 1 = size each trade between risk_min_pct and risk_max_pct (see RiskManager::dynamicRiskPct)
+        'risk_min_pct'           => '5',      // dynamic risk floor: unproven strategy, or in drawdown
+        'risk_max_pct'           => '10',     // dynamic risk ceiling: proven strategy at its equity peak
+        'max_open_risk_pct'      => '20',     // total risk of all open trades together, % of balance
         'max_daily_loss_pct'     => '3',      // stop trading for the day after this
         'max_open_trades'        => '3',
         'max_trades_per_day'     => '6',
@@ -91,6 +95,15 @@ final class Settings
                 throw new \InvalidArgumentException(sprintf(
                     'Risk per trade must be between 0 and %s%% (hard rule). At 30%% risk a winning strategy still wipes out most accounts: run php bin/risksim.php to see why.', $cap
                 ));
+            }
+        }
+        if ($name === 'dynamic_risk' && !in_array($value, ['0', '1'], true)) {
+            throw new \InvalidArgumentException('dynamic_risk must be 0 (off) or 1 (on)');
+        }
+        if (in_array($name, ['risk_min_pct', 'risk_max_pct', 'max_open_risk_pct'], true)) {
+            $cap = $name === 'max_open_risk_pct' ? 100.0 : (float) Config::get('max_risk_per_trade_pct', 2);
+            if (!is_numeric($value) || (float) $value <= 0 || (float) $value > $cap) {
+                throw new \InvalidArgumentException("$name must be between 0 and $cap (hard ceiling in config.php: max_risk_per_trade_pct)");
             }
         }
         Db::exec('INSERT INTO settings (name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', [$name, $value]);

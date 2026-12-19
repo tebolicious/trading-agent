@@ -9,7 +9,11 @@ $groups = [
         'spread_pips' => ['Assumed spread (pips)', 'Trading cost used in backtests and paper fills'],
     ],
     'Risk (discipline)' => [
-        'risk_per_trade_pct' => ['Risk per trade %', 'Hard rule: 0–' . TA\Config::get('max_risk_per_trade_pct', 2) . '%. Pros risk 0.5–1%. At 30% most accounts are wiped out (php bin/risksim.php).'],
+        'risk_per_trade_pct' => ['Risk per trade %', 'Hard rule: 0–' . TA\Config::get('max_risk_per_trade_pct', 2) . '%. Pros risk 0.5–1%; the project simulations (php bin/risksim.php) show 10% loses over half the account in about 1 year in 3. At 30% most accounts are wiped out (php bin/risksim.php).'],
+        'dynamic_risk' => ['Dynamic risk (0 off / 1 on)', 'On: ignores the fixed % above and sizes each trade between the min and max below. Starts at the min; rises only with proof (strategy live avg R, 10+ trades) and falls in drawdown or after 2 losses in a row.'],
+        'risk_min_pct' => ['Dynamic risk min %', 'Floor: unproven strategy or deep drawdown'],
+        'risk_max_pct' => ['Dynamic risk max %', 'Ceiling: proven strategy at its equity peak. Never above the config ceiling.'],
+        'max_open_risk_pct' => ['Max total open risk %', 'All open trades together, % of balance'],
         'max_daily_loss_pct' => ['Max daily loss %', 'Stop trading for the day after losing this much'],
         'max_open_trades' => ['Max open trades', ''],
         'max_trades_per_day' => ['Max trades per day', 'Prevents over-trading'],

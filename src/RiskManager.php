@@ -81,10 +81,23 @@ final class RiskManager
             return $fail("$maxStreak losses in a row - cooling off until tomorrow");
         }
 
-        // Position size: risk a fixed % of balance; units so that hitting the stop loses exactly that.
+        // Position size: risk a % of balance; units so that hitting the stop loses exactly that.
         // Hard rule: never risk more than the config ceiling, whatever the setting says
-        $riskPct = min(Settings::float('risk_per_trade_pct'), (float) Config::get('max_risk_per_trade_pct', 2));
+        $cap = (float) Config::get('max_risk_per_trade_pct', 2);
+        if (Settings::get('dynamic_risk') === '1') {
+            $dyn = self::dynamicRiskPct((int) ($strategy['id'] ?? 0), $balance, $mode);
+            $checks['dynamic_risk'] = $dyn;
+            $riskPct = min($dyn['pct'], $cap);
+        } else {
+            $riskPct = min(Settings::float('risk_per_trade_pct'), $cap);
+        }
         $riskUsd = $balance * $riskPct / 100;
+        // Total risk of everything open, together with this trade, stays under the portfolio cap
+        $openRisk = (float) Db::value('SELECT COALESCE(SUM(risk_amount),0) FROM trades WHERE mode=? AND status="open"', [$mode]);
+        $checks['open_risk_usd'] = round($openRisk, 2);
+        if ($balance > 0 && $openRisk + $riskUsd > $balance * Settings::float('max_open_risk_pct') / 100 + 1e-9) {
+            return $fail(sprintf('open risk %.2f + this trade %.2f would exceed %s%% of the balance', $openRisk, $riskUsd, Settings::get('max_open_risk_pct')));
+        }
         $usdPerQuote = Market::usdPer(Market::quote($symbol));
         $stopFromEntry = $sig['stop_dist'] + $spread;
         $step = Market::unitStep($symbol);
@@ -99,10 +112,58 @@ final class RiskManager
         }
         $riskUsd = $units * $stopFromEntry * $usdPerQuote;
         $checks['leverage'] = round($units * $price * $usdPerQuote / max($balance, 1), 2);
+        $checks['risk_pct'] = round(100 * $riskUsd / max($balance, 1), 2); // after the leverage cap and lot rounding
         if ($units < $step) {
             return $fail('position size below the minimum unit');
         }
 
         return ['ok' => true, 'reason' => 'all rules passed', 'units' => $units, 'risk_usd' => round($riskUsd, 2), 'checks' => $checks];
+    }
+
+    /**
+     * Dynamic risk per trade, between risk_min_pct and risk_max_pct. It only ever steps UP
+     * with proof and DOWN with trouble, never up after losses (that would be a martingale):
+     *   proof  = the strategy's average R over its last 15 closed trades on this account,
+     *            0 below 10 trades, full marks at +0.30R.
+     *   health = shrinks as the account falls from its peak (zero at a 20% drawdown) and is
+     *            halved after two losing trades in a row.
+     * risk = min + (max - min) * proof * health
+     *
+     * @return array{pct:float, proof:float, health:float, trades:int, avg_r:float, drawdown_pct:float}
+     */
+    public static function dynamicRiskPct(int $strategyId, float $balance, string $mode): array
+    {
+        $cap = (float) Config::get('max_risk_per_trade_pct', 2);
+        $min = min(Settings::float('risk_min_pct'), $cap);
+        $max = min(max(Settings::float('risk_max_pct'), $min), $cap);
+
+        $rs = array_map('floatval', array_column(Db::all(
+            'SELECT r_multiple FROM trades WHERE strategy_id=? AND mode=? AND status="closed" AND r_multiple IS NOT NULL ORDER BY closed_at DESC LIMIT 15',
+            [$strategyId, $mode]
+        ), 'r_multiple'));
+        $n = count($rs);
+        $avg = $n ? array_sum($rs) / $n : 0.0;
+        $proof = $n >= 10 ? max(0.0, min(1.0, $avg / 0.30)) : 0.0;
+
+        // Drawdown of closed-trade equity from its peak on this account
+        $cum = $peak = 0.0;
+        foreach (Db::all('SELECT pnl FROM trades WHERE mode=? AND status="closed" AND pnl IS NOT NULL ORDER BY closed_at ASC', [$mode]) as $t) {
+            $cum += (float) $t['pnl'];
+            $peak = max($peak, $cum);
+        }
+        $below = $peak - $cum;
+        $dd = $below > 0 ? $below / max($balance + $below, 1.0) : 0.0;
+        $health = max(0.0, 1.0 - $dd / 0.20);
+
+        $last2 = Db::all('SELECT r_multiple FROM trades WHERE mode=? AND status="closed" ORDER BY closed_at DESC LIMIT 2', [$mode]);
+        if (count($last2) === 2 && (float) $last2[0]['r_multiple'] <= 0 && (float) $last2[1]['r_multiple'] <= 0) {
+            $health *= 0.5;
+        }
+
+        return [
+            'pct' => round($min + ($max - $min) * $proof * $health, 2),
+            'proof' => round($proof, 2), 'health' => round($health, 2), 'trades' => $n,
+            'avg_r' => round($avg, 3), 'drawdown_pct' => round(100 * $dd, 1),
+        ];
     }
 }

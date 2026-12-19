@@ -37,6 +37,15 @@ log "Application (PHP, MySQL, cron, web service)"
 APP_DIR="$APP_DIR" APP_USER="$APP_USER" QUIET_SECRETS=1 bash "$APP_DIR/deploy/install-server.sh"
 systemctl restart trading-web
 
+log "Risk ceiling in config.php (max_risk_per_trade_pct must allow the dynamic 5-10% range)"
+CFG="$APP_DIR/config/config.php" php -r '
+  $f = getenv("CFG"); $s = file_get_contents($f);
+  if (preg_match("/(\x27max_risk_per_trade_pct\x27\s*=>\s*)([0-9.]+)/", $s, $m) && (float) $m[2] < 10) {
+    file_put_contents($f, preg_replace("/(\x27max_risk_per_trade_pct\x27\s*=>\s*)[0-9.]+/", "\${1}10", $s, 1));
+    echo "ceiling raised from $m[2] to 10\n";
+  } else { echo "ceiling already 10 or more\n"; }'
+systemctl restart trading-web
+
 log "Dashboard password (only when the DASHBOARD_PASSWORD secret is set)"
 if [ -n "${DASHBOARD_PASSWORD:-}" ]; then
   CFG="$APP_DIR/config/config.php" php -r '

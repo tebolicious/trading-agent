@@ -27,9 +27,9 @@ return [
     ],
 
     // Hard risk ceiling: risk per trade (%) can never be set above this from the
-    // dashboard. Simulations (php bin/risksim.php) show that above ~2% the chance
+    // dashboard. Raised from 2 to 10 on request to allow the dynamic 5-10% risk. Simulations (php bin/risksim.php) show that above ~2% the chance
     // of a 50% drawdown rises fast, and 30% per trade wipes out most accounts.
-    'max_risk_per_trade_pct' => 2,
+    'max_risk_per_trade_pct' => 10,
 
     // Hard safety switch. Even if the dashboard is set to OANDA mode, the agent
     // refuses to place orders on a LIVE (real money) account unless this is true.
