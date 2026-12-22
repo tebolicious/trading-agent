@@ -32,6 +32,11 @@ final class OandaBroker implements Broker
         return (float) OandaClient::call('GET', OandaClient::accountPath('/summary'))['account']['balance'];
     }
 
+    public function minUnits(string $symbol): float
+    {
+        return \TA\Market::unitStep($symbol);
+    }
+
     public function price(string $symbol): float
     {
         $res = OandaClient::call('GET', OandaClient::accountPath('/pricing?instruments=' . OandaClient::instrument($symbol)));

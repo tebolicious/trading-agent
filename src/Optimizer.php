@@ -132,6 +132,7 @@ final class Optimizer
             'oos_trades' => $oos['trades'],
             'notes' => sprintf('IS %.2fR / OOS %.2fR PF %.2f / walk-forward %+.2fR t %+.1f (%d trades)', $best['is']['expectancy_r'], $oos['expectancy_r'], $oos['profit_factor'], $wfSt['expectancy_r'], $wfSt['t_stat'], $wfSt['trades']),
         ];
+        $isNews = !$existing || $existing['status'] !== 'active' || json_decode($existing['params'], true) != $best['params'];
         if ($existing) {
             // Don't flip an active strategy for a marginally different set: only
             // replace params when the new set is clearly better OOS.
@@ -153,7 +154,7 @@ final class Optimizer
         Journal::log('learn', sprintf(
             '%s %s ACTIVATED: OOS %d trades, win %.0f%%, expectancy %.2fR, PF %.2f',
             Registry::CLASSES[$key]::name(), $tf, $oos['trades'], $oos['win_rate'], $oos['expectancy_r'], $oos['profit_factor']
-        ), ['params' => $best['params'], 'oos' => $oos, 'is' => $best['is']], $id, $symbol);
+        ), ['params' => $best['params'], 'oos' => $oos, 'is' => $best['is']], $id, $symbol, $isNews ? 'info' : 'debug');   // re-confirming the same active set is not news
 
         return $label + ['result' => sprintf('ACTIVE  OOS: %d trades, win %.0f%%, exp %.2fR, PF %.2f | WF %d trades %+.2fR t %+.2f', $oos['trades'], $oos['win_rate'], $oos['expectancy_r'], $oos['profit_factor'], $wfSt['trades'], $wfSt['expectancy_r'], $wfSt['t_stat'])];
     }

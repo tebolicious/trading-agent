@@ -102,6 +102,12 @@ final class Agent
         }
     }
 
+    /** Remember that this strategy could not be sized on this account, so the dashboard can say so. */
+    private function noteSizeBlock(int $id, string $reason): void
+    {
+        Db::exec('REPLACE INTO settings (name, value) VALUES (?, ?)', ["size_block_$id", json_encode(['ts' => time(), 'reason' => $reason])]);
+    }
+
     private function evaluate(array $row): void
     {
         $id = (int) $row['id'];
@@ -155,7 +161,15 @@ final class Agent
         }
         $price = $this->broker->price($sym);
         $balance = $this->broker->balance();
-        $d = RiskManager::decide($row, $sig, $price, $balance, $this->broker->mode());
+        try {
+            $minUnits = $this->broker->minUnits($sym);
+        } catch (\Throwable $e) {
+            $minUnits = 0.0;   // unknown: the broker will still refuse an impossible size
+        }
+        $d = RiskManager::decide($row, $sig, $price, $balance, $this->broker->mode(), $minUnits);
+        if (!empty($d['blocked'])) {
+            $this->noteSizeBlock($id, $d['reason']);
+        }
         if (!$d['ok']) {
             Journal::log('decide', "NO TRADE: {$d['reason']}", $d['checks'], $id, $sym);
             return;
@@ -169,9 +183,11 @@ final class Agent
         try {
             $fill = $this->broker->open($sym, $sig, $d['units']);
         } catch (\TA\Broker\BelowMinimumSize $e) {
+            $this->noteSizeBlock($id, $e->getMessage());
             Journal::log('decide', 'NO TRADE: ' . $e->getMessage() . ' - the account is too small to size this trade within the risk limit', $d['checks'], $id, $sym, 'warn');
             return;
         }
+        Db::exec('DELETE FROM settings WHERE name=?', ["size_block_$id"]);
         if (isset($fill['units']) && $fill['units'] > 0 && $fill['units'] != $d['units']) {
             // broker rounded the size to its lot step: risk shrinks in proportion
             $d['risk_usd'] = round($d['risk_usd'] * $fill['units'] / $d['units'], 2);

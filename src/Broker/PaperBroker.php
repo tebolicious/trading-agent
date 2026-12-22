@@ -31,6 +31,11 @@ final class PaperBroker implements Broker
         return (float) $b;
     }
 
+    public function minUnits(string $symbol): float
+    {
+        return \TA\Market::unitStep($symbol);
+    }
+
     public function price(string $symbol): float
     {
         return CandleStore::lastClose($symbol) ?? throw new \RuntimeException("No price for $symbol");

@@ -13,7 +13,7 @@ final class RiskManager
     /**
      * @return array{ok:bool, reason:string, units:float, risk_usd:float, checks:array}
      */
-    public static function decide(array $strategy, array $sig, float $price, float $balance, string $mode): array
+    public static function decide(array $strategy, array $sig, float $price, float $balance, string $mode, float $minUnits = 0.0): array
     {
         $symbol = $strategy['symbol'];
         $checks = [];
@@ -110,9 +110,33 @@ final class RiskManager
             $units = floor($maxNotional / ($price * $usdPerQuote) / $step) * $step;
             $checks['leverage_capped'] = true;
         }
+        $riskUsdIntended = $riskUsd;
         $riskUsd = $units * $stopFromEntry * $usdPerQuote;
         $checks['leverage'] = round($units * $price * $usdPerQuote / max($balance, 1), 2);
         $checks['risk_pct'] = round(100 * $riskUsd / max($balance, 1), 2); // after the leverage cap and lot rounding
+        // Broker minimum lot: never silently oversize. Round up only within a hard risk bound.
+        if ($minUnits > 0 && $units + 1e-9 < $minUnits) {
+            $riskAtMin = $minUnits * $stopFromEntry * $usdPerQuote;
+            $capPct = Settings::float('min_lot_max_risk_pct');
+            $checks['min_units'] = $minUnits;
+            $checks['risk_at_min_usd'] = round($riskAtMin, 2);
+            $levAtMin = $minUnits * $price * $usdPerQuote / max($balance, 1);
+            if ($capPct <= 0 || $riskAtMin > $balance * $capPct / 100 + 1e-9 || $riskAtMin > 2 * $riskUsdIntended + 1e-9
+                || $levAtMin > Settings::float('max_leverage') + 1e-9
+                || $openRisk + $riskAtMin > $balance * Settings::float('max_open_risk_pct') / 100 + 1e-9) {
+                $r = $fail(sprintf(
+                    'account too small for %s: size %s is below the broker minimum %s, and the minimum would risk %.2f USD (%.1f%% of %.2f) vs %.2f intended',
+                    $symbol, $units, $minUnits, $riskAtMin, 100 * $riskAtMin / max($balance, 1), $balance, $riskUsdIntended
+                ));
+                $r['blocked'] = true;
+                return $r;
+            }
+            $units = $minUnits;
+            $riskUsd = $riskAtMin;
+            $checks['min_lot_rounded_up'] = true;
+            $checks['leverage'] = round($levAtMin, 2);
+            $checks['risk_pct'] = round(100 * $riskUsd / max($balance, 1), 2);
+        }
         if ($units < $step) {
             return $fail('position size below the minimum unit');
         }

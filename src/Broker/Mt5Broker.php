@@ -49,6 +49,11 @@ final class Mt5Broker implements Broker
         return $q;
     }
 
+    public function minUnits(string $symbol): float
+    {
+        return \TA\Market::unitStep($symbol);
+    }
+
     public function price(string $symbol): float
     {
         $q = $this->quote($symbol);

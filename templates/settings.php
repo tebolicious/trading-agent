@@ -19,6 +19,7 @@ $groups = [
         'max_trades_per_day' => ['Max trades per day', 'Prevents over-trading'],
         'max_consecutive_losses' => ['Losing streak pause', 'Consecutive losses that end the day (emotional control)'],
         'min_rr' => ['Minimum reward:risk', 'Game plan: e.g. 1.5 = aim to win 1.5× what you risk'],
+        'min_lot_max_risk_pct' => ['Min-lot risk cap %', 'If the risk-based size is below the broker minimum lot, trade the minimum only when it risks at most this % of the balance AND at most 2x the intended risk. 0 = never round up.'],
         'max_leverage' => ['Max leverage', 'Position notional / balance cap (avoid the leverage trap)'],
     ],
     'Edge criteria (learning)' => [

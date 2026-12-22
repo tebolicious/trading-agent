@@ -25,6 +25,7 @@ final class Settings
         'max_trades_per_day'     => '6',
         'max_consecutive_losses' => '4',      // pause until next UTC day
         'min_rr'                 => '1.5',    // minimum reward:risk
+        'min_lot_max_risk_pct'   => '10',     // when the risk-based size is below the broker's minimum lot, take the minimum only if it risks <= this % of balance (and <= 2x the intended risk)
         'max_leverage'           => '10',     // notional / balance cap
         'spread_pips'            => '1.5',    // assumed cost for backtests & paper fills
         // Optimizer acceptance criteria (the "edge" test)

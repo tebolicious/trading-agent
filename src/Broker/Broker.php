@@ -12,6 +12,9 @@ interface Broker
     /** Current mid price for a symbol. */
     public function price(string $symbol): float;
 
+    /** Smallest position the broker accepts for a symbol, in units (0 = no known minimum). */
+    public function minUnits(string $symbol): float;
+
     /**
      * Place a market order with stop loss and take profit.
      * @return array{entry:float, stop:float, target:float, ref:?string}

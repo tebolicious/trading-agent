@@ -4,6 +4,10 @@ $live = [];
 foreach (TA\Db::all("SELECT strategy_id, r_multiple FROM trades WHERE status='closed' AND mode=?", [$mode]) as $t) {
     $live[$t['strategy_id']][] = (float) $t['r_multiple'];
 }
+$blocks = [];
+foreach (TA\Db::all("SELECT name, value FROM settings WHERE name LIKE 'size\\_block\\_%'") as $b) {
+    $blocks[(int) substr($b['name'], 11)] = json_decode($b['value'], true);
+}
 $runId = TA\Db::value('SELECT MAX(run_id) FROM backtests');
 $tests = $runId ? TA\Db::all("SELECT * FROM backtests WHERE run_id=? AND sample='out' ORDER BY selected DESC, expectancy_r DESC", [$runId]) : [];
 ?>
@@ -22,7 +26,8 @@ $tests = $runId ? TA\Db::all("SELECT * FROM backtests WHERE run_id=? AND sample=
         $cls = TA\Strategy\Registry::CLASSES[$s['class']] ?? null;
         $ls = isset($live[$s['id']]) ? TA\Stats::fromR($live[$s['id']]) : null; ?>
     <tr class="<?= $s['enabled'] ? '' : 'dim' ?>">
-      <td><b><?= h($cls ? $cls::name() : $s['class']) ?></b><div class="muted small"><?= h($s['notes']) ?></div></td>
+      <td><b><?= h($cls ? $cls::name() : $s['class']) ?></b><div class="muted small"><?= h($s['notes']) ?></div>
+        <?php if ($s['status'] === 'active' && isset($blocks[$s['id']])): ?><div class="small neg">Blocked by account size (<?= gmdate('Y-m-d H:i', (int) $blocks[$s['id']]['ts']) ?> UTC): <?= h($blocks[$s['id']]['reason']) ?></div><?php endif; ?></td>
       <td><?= h($s['symbol']) ?> <span class="muted"><?= h($s['timeframe']) ?></span></td>
       <td><span class="status <?= h($s['status']) ?>"><?= h($s['status']) ?></span><?= $s['pinned'] ? ' <span class="status trial">forward trial</span>' : '' ?><?= $s['enabled'] ? '' : ' <span class="muted">(off)</span>' ?></td>
       <td class="num"><?= h($s['oos_trades']) ?></td>

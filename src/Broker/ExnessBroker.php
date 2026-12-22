@@ -95,6 +95,12 @@ final class ExnessBroker implements Broker
             '/v1/configuration/accounts/{account_id}/instruments/' . rawurlencode($this->name($symbol)) . '/conditions');
     }
 
+    public function minUnits(string $symbol): float
+    {
+        $c = $this->conditions($symbol);
+        return (float) $c['volume_min'] * (float) $c['contract_size'];
+    }
+
     /** Latest bid/ask from the last closed-or-forming M1 candle: [bid, ask]. */
     public function quote(string $symbol): array
     {
