@@ -166,7 +166,12 @@ final class Agent
         ), $d['checks'], $id, $sym);
 
         // EXECUTE
-        $fill = $this->broker->open($sym, $sig, $d['units']);
+        try {
+            $fill = $this->broker->open($sym, $sig, $d['units']);
+        } catch (\TA\Broker\BelowMinimumSize $e) {
+            Journal::log('decide', 'NO TRADE: ' . $e->getMessage() . ' - the account is too small to size this trade within the risk limit', $d['checks'], $id, $sym, 'warn');
+            return;
+        }
         if (isset($fill['units']) && $fill['units'] > 0 && $fill['units'] != $d['units']) {
             // broker rounded the size to its lot step: risk shrinks in proportion
             $d['risk_usd'] = round($d['risk_usd'] * $fill['units'] / $d['units'], 2);

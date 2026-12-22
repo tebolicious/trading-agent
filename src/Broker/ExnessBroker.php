@@ -123,7 +123,7 @@ final class ExnessBroker implements Broker
         $step = (float) $c['volume_step'];
         $want = $units / $contract;
         if ($want + 1e-9 < $min) {
-            throw new \RuntimeException(sprintf('%s units = %.4f lots, below the Exness minimum of %s lots', $units, $want, $c['volume_min']));
+            throw new BelowMinimumSize(sprintf('%s units = %.4f lots, below the Exness minimum of %s lots', $units, $want, $c['volume_min']));
         }
         $lots = $min + floor(($want - $min) / $step + 1e-9) * $step;
         return min($lots, (float) $c['volume_max']);
