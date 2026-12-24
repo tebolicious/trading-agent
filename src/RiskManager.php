@@ -46,13 +46,21 @@ final class RiskManager
             return $fail(sprintf('daily loss limit hit (%.2f USD today) - done for the day', $todayPnl));
         }
 
-        $open = Db::all('SELECT symbol, side FROM trades WHERE mode=? AND status="open"', [$mode]);
+        $open = Db::all('SELECT symbol, side, strategy_id FROM trades WHERE mode=? AND status="open"', [$mode]);
         $checks['open_trades'] = count($open);
         if (count($open) >= Settings::int('max_open_trades')) {
             return $fail('max open trades reached');
         }
-        if (in_array($symbol, array_column($open, 'symbol'), true)) {
-            return $fail("already have an open trade on $symbol");
+        // One open trade per strategy (that is how each was backtested). Different strategies may share a symbol,
+        // but never in opposite directions (that just pays the spread twice for no position).
+        $sid = (int) ($strategy['id'] ?? 0);
+        foreach ($open as $t) {
+            if ($sid > 0 && (int) $t['strategy_id'] === $sid) {
+                return $fail('this strategy already has an open trade');
+            }
+            if ($t['symbol'] === $symbol && $t['side'] !== $sig['side']) {
+                return $fail("an open $symbol trade points the other way");
+            }
         }
         // Net currency exposure: long EURUSD + long GBPUSD = 2x short USD. Allow at most 2 in one direction.
         $exposure = [];
